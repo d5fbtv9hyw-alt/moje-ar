@@ -7,55 +7,40 @@
     <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
     <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
     <style>
-        html, body {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-            background: #000000;
-            font-family: system-ui, sans-serif;
-        }
-        video {
-            object-fit: contain !important;
-        }
-        #status {
+        body { margin: 0; overflow: hidden; font-family: system-ui, sans-serif; }
+        .komunikat {
             position: fixed;
             top: 12px;
             left: 12px;
-            z-index: 9999;
-            background: rgba(0, 0, 0, 0.85);
-            color: #ffffff;
+            z-index: 10;
+            background: rgba(0, 0, 0, 0.75);
+            color: #fff;
             padding: 8px 12px;
             border-radius: 8px;
             font-size: 13px;
-            max-width: 75%;
-            pointer-events: none;
         }
     </style>
 </head>
 <body>
-    <div id="status">Skieruj kamerę na marker...</div>
+    <div class="komunikat" id="status">Skieruj kamerę na marker...</div>
 
     <a-scene
         embedded
         vr-mode-ui="enabled: false"
-        arjs="sourceType: webcam; sourceWidth: 1280; sourceHeight: 720; displayWidth: 1280; displayHeight: 720; debugUIEnabled: false;"
+        arjs="sourceType: webcam; debugUIEnabled: false;"
         renderer="colorManagement: true;">
 
-        <a-assets timeout="20000">
+        <a-assets timeout="15000">
             <a-asset-item id="model-3d" src="model.glb"></a-asset-item>
         </a-assets>
 
         <a-marker id="marker" type="pattern" url="marker.patt">
-            <a-entity id="kontener-skali" scale="5 5 5">
-                <a-gltf-model
-                    id="obiekt"
-                    src="#model-3d"
-                    position="0 0 0"
-                    rotation="0 0 0">
-                </a-gltf-model>
-            </a-entity>
+            <a-gltf-model
+                id="obiekt"
+                src="#model-3d"
+                position="0 0 0"
+                scale="5 5 5">
+            </a-gltf-model>
         </a-marker>
 
         <a-light type="ambient" color="#ffffff" intensity="0.75"></a-light>
@@ -66,12 +51,12 @@
     <script>
         // ============================================================
         // TU MOŻESZ ZMIENIĆ ANIMACJĘ (opcjonalnie):
-        // "brak" | "obrot" | "unoszenie" | "pulsowanie" | "skakanie"
+        // "obrot" | "unoszenie" | "pulsowanie" | "skakanie" | "brak"
         // ============================================================
         const ANIMACJA = {
-            rodzaj: "brak",
-            czasMs: 4000,
-            sila: 0.4
+            rodzaj: "obrot",
+            czasMs: 4000,   // czas pełnego cyklu w ms (np. 2000 = 2 sekundy)
+            sila: 0.4       // wysokość unoszenia/skakania lub zakres pulsowania
         };
         // ============================================================
 
@@ -79,7 +64,7 @@
         const markerEl = document.querySelector("#marker");
         const statusEl = document.querySelector("#status");
 
-        const rodzaj = String(ANIMACJA.rodzaj || "brak").toLowerCase().trim();
+        const rodzaj = String(ANIMACJA.rodzaj || "obrot").toLowerCase().trim();
         const czas = Math.max(300, Number(ANIMACJA.czasMs) || 4000);
         const sila = Math.max(0.05, Math.min(2, Number(ANIMACJA.sila) || 0.4));
 
@@ -92,24 +77,15 @@
             animString = `property: scale; from: ${minS} ${minS} ${minS}; to: ${maxS} ${maxS} ${maxS}; dir: alternate; loop: true; dur: ${czas}; easing: easeInOutQuad`;
         } else if (rodzaj === "skakanie") {
             animString = `property: position; from: 0 0 0; to: 0 ${sila} 0; dir: alternate; loop: true; dur: ${Math.round(czas / 2)}; easing: easeOutQuad`;
-        } else if (rodzaj === "obrot") {
-            animString = `property: rotation; to: 0 360 0; loop: true; dur: ${czas}; easing: linear`;
+        } else if (rodzaj === "brak") {
+            animString = "";
+        } else {
+            animString = `property: rotation; from: 0 360 0; to: 0 0 0; loop: true; dur: ${czas}; easing: linear`;
         }
 
         if (animString) {
             obiektEl.setAttribute("animation", animString);
         }
-
-        obiektEl.addEventListener("model-loaded", () => {
-            const mesh = obiektEl.getObject3D("mesh");
-            if (mesh) {
-                const box = new THREE.Box3().setFromObject(mesh);
-                const center = box.getCenter(new THREE.Vector3());
-                mesh.position.x -= center.x;
-                mesh.position.z -= center.z;
-                mesh.position.y += (center.y - box.min.y) + 0.25;
-            }
-        });
 
         markerEl.addEventListener("markerFound", () => {
             statusEl.textContent = "Marker wykryty";
